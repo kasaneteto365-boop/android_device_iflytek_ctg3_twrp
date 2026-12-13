@@ -11,6 +11,16 @@ derived from the running device (`getprop`, `dumpsys`, `/proc/mounts`,
 sources. The kernel and the DTB are **not** included — see
 [Kernel and DTB](#kernel-and-dtb).
 
+### 中文速览
+
+- 本仓库只有 `device/iflytek/ctg3` 这一个设备树目录，不含内核；内核与
+  DTB 需要用本机官方 `boot.img` 生成：`python3 tools/unpack_boot.py stock-boot.img`。
+- TWRP 源码用 12.1 最小清单：`repo init -u
+  https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp -b twrp-12.1`，
+  然后把本目录放到 `device/iflytek/ctg3`，`lunch twrp_ctg3-eng && mka recoveryimage`。
+- 目前尚未在真机上启动验证；首次测试前请先备份原厂 `recovery`/`boot`，
+  详见 [Flash and rollback](#flash-and-rollback)。
+
 ## Device facts
 
 | item | value |
