@@ -1,6 +1,6 @@
 # TWRP device tree for the iFLYTEK ctg3 (RK3588)
 
-[![Build TWRP recovery](https://github.com/OWNER/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml/badge.svg)](https://github.com/OWNER/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml)
+[![Build TWRP recovery](https://github.com/kasaneteto365-boop/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml/badge.svg)](https://github.com/kasaneteto365-boop/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml)
 
 TWRP 12.1 (Android 12.1) device tree for the **iFLYTEK ctg3**, a 10.5-inch
 study tablet built on the Rockchip **RK3588**.
@@ -47,7 +47,7 @@ repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aos
           -b twrp-12.1 --depth=1
 repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
 
-git clone https://github.com/OWNER/android_device_iflytek_ctg3_twrp \
+git clone https://github.com/kasaneteto365-boop/android_device_iflytek_ctg3_twrp \
           device/iflytek/ctg3
 cd device/iflytek/ctg3
 ```
@@ -57,7 +57,7 @@ mkbootimg arguments (`prebuilt/bootargs.mk`) are distributed as release
 assets because of their size:
 
 ```bash
-gh release download --repo OWNER/android_device_iflytek_ctg3_twrp \
+gh release download --repo kasaneteto365-boop/android_device_iflytek_ctg3_twrp \
     --pattern 'Image' --pattern 'rk3588-ctg3.dtb' --pattern 'bootargs.mk'
 mkdir -p prebuilt/dtb
 mv Image prebuilt/Image
