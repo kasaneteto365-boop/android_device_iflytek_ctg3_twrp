@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# TWRP v2 fstab for iFLYTEK ctg3 (RK3588, Android 12, no A/B).
+#
+# v2 format: <device> <mount point> <fs type> <fs options> <TWRP flags>
+# TWRP flags are comma separated (v1 used semicolons).
+#
+# /dev/block/by-name/* is created automatically by TWRP's ueventd from the
+# kernel partition names; it is not created by a custom ueventd.rc.
+
+# --- dynamic partitions of the 10 GiB super partition (read-only) ----------
+system      /system      ext4  ro  display=System,logical
+system_ext  /system_ext  ext4  ro  display=System_EXT,logical
+product     /product     ext4  ro  display=Product,logical
+vendor      /vendor      ext4  ro  display=Vendor,logical
+odm         /odm         ext4  ro  display=ODM,logical
+
+# --- boot / recovery / misc images ------------------------------------------
+/dev/block/by-name/boot      /boot      emmc  ro  display=Boot,backup=1,flashimg=1
+/dev/block/by-name/recovery  /recovery  emmc  ro  display=Recovery,backup=1,flashimg=1
+/dev/block/by-name/misc      /misc      emmc  ro  display=Misc,backup=1,flashimg=1
+/dev/block/by-name/dtbo      /dtbo      emmc  ro  display=DTBO,backup=1,flashimg=1
+/dev/block/by-name/vbmeta    /vbmeta    emmc  ro  display=VBMeta,flashimg=1
+
+# --- plain filesystems ------------------------------------------------------
+# /data is f2fs and unencrypted on the stock Android 12 firmware
+# (ro.crypto.state=unsupported, checked in /proc/mounts).
+/dev/block/by-name/userdata /data     f2fs  nosuid,nodev,noatime,inline_xattr,inline_data,errors=recover,force_fsync  display=Data,wipeingui,wait
+/dev/block/by-name/cache    /cache    ext4  nosuid,nodev,noatime,noauto_da_alloc  display=Cache,wipeingui
+/dev/block/by-name/metadata /metadata ext4  ro  display=Metadata
+

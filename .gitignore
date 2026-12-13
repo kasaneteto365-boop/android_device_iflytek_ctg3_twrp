@@ -1,0 +1,12 @@
+out/
+*.img
+*.zip
+prebuilt/Image
+prebuilt/dtb/*.dtb
+prebuilt/bootargs.mk
+!prebuilt/README.md
+.ccache/
+
+
+# python bytecode
+__pycache__/

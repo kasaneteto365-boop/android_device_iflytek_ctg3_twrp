@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# The stock NVMe GPT partitions must be reachable as /dev/block/by-name/*.
+#
+# Android's ueventd already creates /dev/block/by-name/<name> for "boot
+# devices" announced on the kernel command line. This file is a safety net:
+# it creates the same links unconditionally, so TWRP can parse
+# recovery.fstab and find the super partition even if the stock cmdline does
+# not carry androidboot.boot_devices.
+#
+# Symlinks are created in early-init, before ueventd has created the block
+# device nodes; that is fine, they resolve as soon as the nodes appear.
+
+on early-init
+    mkdir /dev/block 0755 root root
+    mkdir /dev/block/by-name 0755 root root
+
+    symlink /dev/block/nvme0n1p1  /dev/block/by-name/security
+    symlink /dev/block/nvme0n1p2  /dev/block/by-name/uboot
+    symlink /dev/block/nvme0n1p3  /dev/block/by-name/trust
+    symlink /dev/block/nvme0n1p4  /dev/block/by-name/misc
+    symlink /dev/block/nvme0n1p5  /dev/block/by-name/dtbo
+    symlink /dev/block/nvme0n1p6  /dev/block/by-name/vbmeta
+    symlink /dev/block/nvme0n1p7  /dev/block/by-name/boot
+    symlink /dev/block/nvme0n1p8  /dev/block/by-name/recovery
+    symlink /dev/block/nvme0n1p9  /dev/block/by-name/backup
+    symlink /dev/block/nvme0n1p10 /dev/block/by-name/cache
+    symlink /dev/block/nvme0n1p11 /dev/block/by-name/metadata
+    symlink /dev/block/nvme0n1p12 /dev/block/by-name/baseparameter
+    symlink /dev/block/nvme0n1p13 /dev/block/by-name/private_hwc
+    symlink /dev/block/nvme0n1p14 /dev/block/by-name/super
+    symlink /dev/block/nvme0n1p15 /dev/block/by-name/userdata
