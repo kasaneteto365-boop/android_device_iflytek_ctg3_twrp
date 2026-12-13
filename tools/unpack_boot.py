@@ -11,9 +11,8 @@ the official boot.img (OTA payload, vendor update package or
     prebuilt/dtb/*.dtb       stock DTB (boot header v2)
     prebuilt/bootargs.mk     addresses, page size, cmdline, header version
 
-It understands boot image header v0..v4. Header v3/v4 images carry the
-ramdisk only; for those the DTB lives in vendor_boot.img and is read from
-a second file passed with --vendor-boot.
+It understands boot image header v0..v4. For header v3/v4 the DTB lives in
+vendor_boot.img and is read from a second file passed with --vendor-boot.
 """
 
 import argparse
@@ -104,6 +103,24 @@ def layout(hdr):
     return kernel_off, ramdisk_off, second_off, dtbo_off, dtb_off
 
 
+def parse_vendor_header(data):
+    """Parse the Android vendor_boot header (v3/v4)."""
+    if len(data) < 2112 or data[:8] != b"ANDROID!":
+        raise SystemExit("not a vendor_boot image (bad ANDROID! magic)")
+    version = u32(data, 8)
+    if version not in (3, 4):
+        raise SystemExit("vendor_boot has header v%d, expected 3 or 4" % version)
+    hdr = {
+        "header_version": version,
+        "page_size": u32(data, 12) or 4096,
+        "vendor_ramdisk_size": u32(data, 24),
+        "dtb_size": u32(data, 2100),
+    }
+    if version == 4:
+        hdr["bootconfig_size"] = u32(data, 2112) if len(data) >= 2116 else 0
+    return hdr
+
+
 def fmt_hex(value):
     return "0x%08x" % value
 
@@ -165,15 +182,13 @@ def main():
     elif args.vendor_boot:
         with open(args.vendor_boot, "rb") as f:
             vdata = f.read()
-        vhdr = parse_header(vdata)
-        if vhdr["header_version"] not in (3, 4):
-            raise SystemExit("vendor_boot has header v%d, expected 3 or 4"
-                             % vhdr["header_version"])
-        # vendor_boot v3/v4: header, kernel (v3 only), ramdisk, then DTB.
-        voff = vhdr.get("page_size") or page
-        voff += round_up(vhdr["kernel_size"], page)
-        voff += round_up(vhdr["ramdisk_size"], page)
-        dtb_size = u32(vdata, 24)  # vendor_boot v3/v4 dtb_size field
+        vhdr = parse_vendor_header(vdata)
+        # vendor_boot v3/v4: header(page), vendor_ramdisk, [bootconfig], DTB.
+        vpage = vhdr["page_size"] or page
+        voff = vpage + round_up(vhdr["vendor_ramdisk_size"], vpage)
+        if vhdr["header_version"] == 4:
+            voff += round_up(vhdr.get("bootconfig_size", 0), vpage)
+        dtb_size = vhdr["dtb_size"]
         dtb = vdata[voff:voff + dtb_size]
         if not dtb and len(vdata) > voff:
             dtb = vdata[voff:]
