@@ -1,31 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# TWRP v2 fstab for iFLYTEK ctg3 (RK3588, Android 12, no A/B).
+# TWRP fstab for iFLYTEK ctg3 (RK3588, Android 12, dynamic partitions).
+# This is the exact mount table of the verified TWRP 3.7.1_12-0 image.
 #
-# v2 format: <device> <mount point> <fs type> <fs options> <TWRP flags>
-# TWRP flags are comma separated (v1 used semicolons).
+# Format: <mount point> <fs> <block device> flags=<twrp flags;...>
+# (v1 layout: mount point first, TWRP flags separated by semicolons.)
 #
-# /dev/block/by-name/* is created automatically by TWRP's ueventd from the
-# kernel partition names; it is not created by a custom ueventd.rc.
+# Logical partitions live in /dev/block/by-name/super (10 GiB, no A/B) and are
+# mapped by TWRP's Prepare_Super_Volume; the mapper node may not exist yet when
+# this file is parsed, which is fine: TWRP waits for it.
 
-# --- dynamic partitions of the 10 GiB super partition (read-only) ----------
-system      /system      ext4  ro  display=System,logical
-system_ext  /system_ext  ext4  ro  display=System_EXT,logical
-product     /product     ext4  ro  display=Product,logical
-vendor      /vendor      ext4  ro  display=Vendor,logical
-odm         /odm         ext4  ro  display=ODM,logical
+# TWRP fstab for iFlytek ctg3 (RK3588S, Android 12, dynamic partitions on /dev/block/by-name/super)
+# format: <mount point> <fs> <block device> flags=<twrp flags ; separated>
+# Android root is remapped by TWRP to /system_root; logical partitions are mapped
+# by TWRP from the super partition (Setup_Super_Devices) at boot.
+/system          ext4    /dev/block/mapper/system               flags=display="System";logical
+/system_ext      ext4    /dev/block/mapper/system_ext           flags=display="System_ext";logical
+/vendor          ext4    /dev/block/mapper/vendor               flags=display="Vendor";logical
+/vendor_dlkm     ext4    /dev/block/mapper/vendor_dlkm          flags=display="Vendor_dlkm";logical
+/product         ext4    /dev/block/mapper/product              flags=display="Product";logical
+/odm             ext4    /dev/block/mapper/odm                  flags=display="Odm";logical
+/odm_dlkm        ext4    /dev/block/mapper/odm_dlkm             flags=display="Odm_dlkm";logical
+/cache           ext4    /dev/block/by-name/cache               flags=display="Cache";wipeingui;wipeduringfactoryreset
+/metadata        ext4    /dev/block/by-name/metadata            flags=display="Metadata"
+/data            f2fs    /dev/block/by-name/userdata            flags=display="Data";wipeingui;wipeduringfactoryreset;canencryptbackup;userdataencryptbackup
+/mnt/vendor      ext4    /dev/block/by-name/private_hwc         flags=display="Vendor-HWC"
+/misc            emmc    /dev/block/by-name/misc                flags=display="Misc";flashimg
+/uboot           emmc    /dev/block/by-name/uboot               flags=display="Uboot";flashimg
+/boot            emmc    /dev/block/by-name/boot                flags=display="Boot";flashimg
+/recovery        emmc    /dev/block/by-name/recovery            flags=display="Recovery";flashimg
+/backup          emmc    /dev/block/by-name/backup              flags=display="Backup";flashimg
+/trust           emmc    /dev/block/by-name/trust               flags=display="Trust";flashimg
+/baseparameter   emmc    /dev/block/by-name/baseparameter       flags=display="Baseparameter";flashimg
+/vbmeta          emmc    /dev/block/by-name/vbmeta              flags=display="Vbmeta";flashimg
+/dtbo            emmc    /dev/block/by-name/dtbo                flags=display="Dtbo";flashimg
 
-# --- boot / recovery / misc images ------------------------------------------
-/dev/block/by-name/boot      /boot      emmc  ro  display=Boot,backup=1,flashimg=1
-/dev/block/by-name/recovery  /recovery  emmc  ro  display=Recovery,backup=1,flashimg=1
-/dev/block/by-name/misc      /misc      emmc  ro  display=Misc,backup=1,flashimg=1
-/dev/block/by-name/dtbo      /dtbo      emmc  ro  display=DTBO,backup=1,flashimg=1
-/dev/block/by-name/vbmeta    /vbmeta    emmc  ro  display=VBMeta,flashimg=1
-
-# --- plain filesystems ------------------------------------------------------
-# /data is f2fs and unencrypted on the stock Android 12 firmware
-# (ro.crypto.state=unsupported, checked in /proc/mounts).
-/dev/block/by-name/userdata /data     f2fs  nosuid,nodev,noatime,inline_xattr,inline_data,errors=recover,force_fsync  display=Data,wipeingui,wait
-/dev/block/by-name/cache    /cache    ext4  nosuid,nodev,noatime,noauto_da_alloc  display=Cache,wipeingui
-/dev/block/by-name/metadata /metadata ext4  ro  display=Metadata
-
+# USB-C OTG port (dwc3 fc000000.usb / typec port0).  Kernel has USB storage,
+# UAS, SCSI and usbhid built in.  TWRP auto-mounts any USB mass storage
+# (FAT32/exFAT/EXT4) plugged into it, including hotplug.
+/devices/platform/fc000000.usb    /usb-otg    auto    defaults

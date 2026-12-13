@@ -1,236 +1,196 @@
-# TWRP device tree for the iFLYTEK ctg3 (RK3588 / Android 12)
+# TWRP device tree for the iFLYTEK ctg3 (RK3588)
 
-This is a minimal, buildable [TWRP](https://twrp.me) device tree for the
-iFLYTEK **ctg3** tablet (Rockchip RK3588, Android 12). It is not a full
-AOSP tree: it is the `device/iflytek/ctg3` folder that is dropped into the
-TWRP 12.1 minimal manifest.
+[![Build TWRP recovery](https://github.com/OWNER/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml/badge.svg)](https://github.com/OWNER/android_device_iflytek_ctg3_twrp/actions/workflows/build-twrp.yml)
 
-Everything under `BoardConfig.mk`, `recovery.fstab` and `tools/` was
-derived from the running device (`getprop`, `dumpsys`, `/proc/mounts`,
-`/proc/partitions` and `/dev/block/by-name`) and from the TWRP 12.1
-sources. The kernel and the DTB are **not** included — see
-[Kernel and DTB](#kernel-and-dtb).
+TWRP 12.1 (Android 12.1) device tree for the **iFLYTEK ctg3**, a 10.5-inch
+study tablet built on the Rockchip **RK3588**.
 
-### 中文速览
-
-- 本仓库只有 `device/iflytek/ctg3` 这一个设备树目录，不含内核；内核与
-  DTB 需要用本机官方 `boot.img` 生成：`python3 tools/unpack_boot.py stock-boot.img`。
-- TWRP 源码用 12.1 最小清单：`repo init -u
-  https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp -b twrp-12.1`，
-  然后把本目录放到 `device/iflytek/ctg3`，`lunch twrp_ctg3-eng && mka recoveryimage`。
-- 目前尚未在真机上启动验证；首次测试前请先备份原厂 `recovery`/`boot`，
-  详见 [Flash and rollback](#flash-and-rollback)。
-
-## Device facts
-
-| item | value |
+| Item | Value |
 | --- | --- |
-| product / device | `ctg3` |
-| brand / manufacturer | iFLYTEK |
-| SoC | Rockchip RK3588 (`ro.board.platform=rk3588`, `ro.hardware=rk30board`) |
-| kernel | 5.10.66, arm64, 4 KiB pages, non-GKI |
-| Android | 12 (SDK 32), build `SQ3A.220605.009.B1`, userdebug |
-| display | 2560x1600, 240 dpi, 60 Hz active mode |
-| storage | NVMe, ~500 GB userdata, f2fs |
-| partitions | dynamic (`super`, 10 GiB), **no A/B**, separate `recovery` |
-| encryption | none (`ro.crypto.state=unsupported`) |
+| SoC | Rockchip RK3588 (4x Cortex-A76 + 4x Cortex-A55) |
+| Display | 2560x1600 panel, scanout landscape, Android UI portrait (rotation 270) |
+| Touch | Goodix touchscreen + stylus, raw axes X 0…1600, Y 0…2560 |
+| Storage | NVMe SSD (`/dev/block/nvme0n1`), GPT, 15 partitions |
+| RAM | 8 GB |
+| OS | Android 12 (SDK 32), kernel 5.10.66 aarch64 |
+| Boot | U-Boot + Android 12 dynamic partitions (`super`), **no A/B** |
+| Encryption | none (`ro.crypto.state=unsupported`) |
 
-### Partition map
+## Status
 
-| name | block | size |
-| --- | --- | --- |
-| security | nvme0n1p1 | 4 MiB |
-| uboot | nvme0n1p2 | 6 MiB |
-| trust | nvme0n1p3 | 4 MiB |
-| misc | nvme0n1p4 | 4 MiB |
-| dtbo | nvme0n1p5 | 4 MiB |
-| vbmeta | nvme0n1p6 | 1 MiB |
-| boot | nvme0n1p7 | 48 MiB |
-| recovery | nvme0n1p8 | 96 MiB |
-| backup | nvme0n1p9 | 384 MiB |
-| cache | nvme0n1p10 | 10 GiB |
-| metadata | nvme0n1p11 | 16 MiB |
-| baseparameter | nvme0n1p12 | 1 MiB |
-| private_hwc | nvme0n1p13 | 50 MiB |
-| super | nvme0n1p14 | 10 GiB |
-| userdata | nvme0n1p15 | remainder |
+- Device tree: complete.
+- Recovery: TWRP **3.7.1_12-0** built and **verified on the device**
+  (2026-09-28 build). The verified image is attached to the
+  [Releases](../../releases) page; extracted directly from the recovery
+  partition of a running unit, so it is byte-for-byte what the bootloader
+  actually boots.
+- The mount table (`recovery.fstab`) and init script in this tree are the
+  exact files from that verified image, so a rebuild from this tree should
+  reproduce the same recovery.
 
-Sizes are also available at runtime in `/dev/block/by-name/`; `BoardConfig.mk`
-uses 48 MiB for `boot` and 96 MiB for `recovery`.
+> The verified image is packaged as a Rockchip **`RKMARK`** container
+> (96 MiB), not as a plain AOSP `recovery.img`. Flashing it with `dd` to the
+> `recovery` partition works. A plain `mka recoveryimage` output is a
+> standard Android boot image; whether this bootloader accepts that format
+> has **not** been verified on hardware. If it does not, use the image from
+> Releases or wrap the build output with your vendor packaging step.
 
-## Repository layout
+## Quick start
 
-```
-device/iflytek/ctg3/
-├── AndroidProducts.mk      lunch product definition
-├── BoardConfig.mk          board / TWRP configuration
-├── device.mk               inherit core TWRP product
-├── twrp_ctg3.mk            product name and identity
-├── recovery.fstab          TWRP v2 fstab (super + static partitions)
-├── recovery/root/          files copied into the recovery ramdisk
-├── prebuilt/               kernel + DTB + bootargs, generated (gitignored)
-├── tools/
-│   ├── unpack_boot.py      stock boot.img -> prebuilt/
-│   └── make_blank_vbmeta.sh
-└── .github/workflows/build-twrp.yml
-```
+```bash
+mkdir -p twrp && cd twrp
 
-## Kernel and DTB
-
-The tablet is not rooted, so the kernel, the DTB and the vendor fstab
-cannot be read from the running system. Extract them from the **official
-boot image** instead. Any of these sources works:
-
-1. **OTA / update package** — the vendor update zip (`update.img`, `*.bin`
-   or an OTA `payload.bin`) contains `boot.img`. Rockchip `update.img`
-   files can be opened with `afptool -unpack` or `rkImageMaker`.
-2. **`fastboot fetch`** (bootloader must allow it):
-   ```sh
-   fastboot fetch boot /tmp/stock-boot.img
-   ```
-3. **Full firmware dump from a service tool** (Rockchip `RKDevTool`).
-
-Then generate the build inputs:
-
-```sh
-python3 tools/unpack_boot.py /tmp/stock-boot.img
-# -> prebuilt/Image, prebuilt/dtb/rk3588-ctg3.dtb, prebuilt/bootargs.mk
-```
-
-The script understands boot header v0–v4 and preserves the stock load
-addresses, page size, cmdline and header version. For header v3/v4 the DTB
-lives in `vendor_boot.img`; pass it with `--vendor-boot`.
-
-Commit `prebuilt/Image` and the DTB only if the firmware license allows
-redistribution (the Linux kernel is GPL-2.0). Otherwise keep them local and
-let CI download them from a release or an artifact.
-
-## Build
-
-Host requirements: Ubuntu 22.04, ≥16 GB RAM, ≥150 GB free disk, Python 3.
-The TWRP 12.1 minimal manifest builds on Ubuntu 22.04 without a full AOSP
-checkout.
-
-```sh
-mkdir -p ~/twrp && cd ~/twrp
 repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp \
           -b twrp-12.1 --depth=1
 repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
 
-# copy (or symlink) this device tree into place
-mkdir -p device/iflytek
-cp -a /path/to/device/iflytek/ctg3 device/iflytek/
+git clone https://github.com/OWNER/android_device_iflytek_ctg3_twrp \
+          device/iflytek/ctg3
+cd device/iflytek/ctg3
+```
 
-export ALLOW_MISSING_DEPENDENCIES=true
+The kernel (`prebuilt/Image`), the DTB (`prebuilt/dtb/*.dtb`) and the
+mkbootimg arguments (`prebuilt/bootargs.mk`) are distributed as release
+assets because of their size:
+
+```bash
+gh release download --repo OWNER/android_device_iflytek_ctg3_twrp \
+    --pattern 'Image' --pattern 'rk3588-ctg3.dtb' --pattern 'bootargs.mk'
+mkdir -p prebuilt/dtb
+mv Image prebuilt/Image
+mv rk3588-ctg3.dtb prebuilt/dtb/
+mv bootargs.mk prebuilt/
+```
+
+If you prefer to extract them yourself from the stock firmware, use the
+bundled tool (see [Extracting the kernel and DTB](#extracting-the-kernel-and-dtb)).
+
+Build:
+
+```bash
+cd ../../..
 source build/envsetup.sh
+export ALLOW_MISSING_DEPENDENCIES=true
 lunch twrp_ctg3-eng
 mka recoveryimage -j"$(nproc)"
 ```
 
 Output: `out/target/product/ctg3/recovery.img`.
 
-The prebuilt kernel/DTB and `prebuilt/bootargs.mk` must exist **before**
-`lunch`; `BoardConfig.mk` prints a warning when they are missing.
+The GitHub Actions workflow `.github/workflows/build-twrp.yml` does the same
+on `ubuntu-22.04` and uploads the image as an artifact.
 
-## Flash and rollback
+## Flashing
 
-Unlock the bootloader first (this wipes userdata on most Rockchip devices):
+The verified way is a raw write from a rooted Android shell:
 
-```sh
-adb reboot bootloader
-fastboot flashing unlock        # or: fastboot oem unlock
+```bash
+# on the device, as root
+dd if=twrp-ctg3-3.7.1.img of=/dev/block/by-name/recovery bs=1M
+sync
+reboot recovery
 ```
 
-Back up the stock recovery before overwriting it:
+Make a backup of the current recovery partition first:
 
-```sh
-fastboot fetch recovery /tmp/stock-recovery.img
+```bash
+dd if=/dev/block/by-name/recovery of=/sdcard/recovery-backup.img bs=1M
 ```
 
-Flash TWRP:
+`fastboot flash recovery <image>` may work if the bootloader is unlocked,
+but it was not the path used for the verified image.
 
-```sh
-fastboot flash recovery out/target/product/ctg3/recovery.img
-fastboot reboot recovery        # or: adb reboot recovery from Android
+## Partition layout
+
+GPT partitions of `/dev/block/nvme0n1` (all also exposed as
+`/dev/block/by-name/<name>` by ueventd):
+
+| # | Name | Size | Contents |
+| --- | --- | --- | --- |
+| p1 | `security` | 4 MiB | vendor security blob |
+| p2 | `uboot` | 6 MiB | U-Boot (FIT image) |
+| p3 | `trust` | 4 MiB | ARM Trusted Firmware |
+| p4 | `misc` | 4 MiB | Android bootloader control block |
+| p5 | `dtbo` | 4 MiB | device tree overlays |
+| p6 | `vbmeta` | 1 MiB | AVB metadata (disabled) |
+| p7 | `boot` | 48 MiB | kernel + ramdisk + DTB |
+| p8 | `recovery` | 96 MiB | TWRP |
+| p9 | `backup` | 384 MiB | vendor backup slot |
+| p10 | `cache` | 10 GiB | cache |
+| p11 | `metadata` | 16 MiB | encryption metadata (unused) |
+| p12 | `baseparameter` | 1 MiB | Rockchip display parameters |
+| p13 | `private_hwc` | 50 MiB | vendor hardware composer data |
+| p14 | `super` | 10 GiB | dynamic partitions (system, system_ext, vendor, vendor_dlkm, product, odm, odm_dlkm) |
+| p15 | `userdata` | rest (~456 GiB) | f2fs user data |
+
+## Extracting the kernel and DTB
+
+```bash
+python3 tools/unpack_boot.py /path/to/stock-boot.img
 ```
 
-The hardware key combination for recovery is not documented by the vendor;
-`adb reboot recovery` and `fastboot reboot recovery` both work when the
-bootloader supports them.
+Writes `prebuilt/Image`, `prebuilt/dtb/rk3588-ctg3.dtb` (first FDT; the stock
+DTB area holds two concatenated FDTs and the device boots with `dtb_idx=0`)
+and `prebuilt/bootargs.mk` with the page size, load addresses and cmdline.
+Pass `--all-dtbs` to write every FDT.
 
-Rollback:
+You need the stock `boot.img`. On the running tablet it can be dumped from a
+root shell:
 
-```sh
-fastboot flash recovery /tmp/stock-recovery.img
+```bash
+dd if=/dev/block/by-name/boot of=/sdcard/boot.img bs=1M
 ```
 
-## AVB / vbmeta
+## What is configured, and why
 
-`BOARD_AVB_ENABLE` is `false`: TWRP does not re-sign `vbmeta`. Flashing
-only `recovery` normally leaves the verified-boot chain intact. If the
-bootloader refuses to boot an unsigned recovery, disable verification
-once (developer devices only, this weakens verified boot):
+- **Dynamic partitions**: `BOARD_USES_METADATA_PARTITION := true`, 10 GiB
+  `super`; the fstab lists `system`, `system_ext`, `vendor`, `vendor_dlkm`,
+  `product`, `odm`, `odm_dlkm` as `logical` and TWRP maps them from `super`
+  at boot.
+- **fstab format**: `<mount point> <fs> <block device> flags=<...>` (v1
+  layout, semicolon-separated TWRP flags). This is exactly the file from the
+  verified image.
+- **`/mnt/vendor`**: the vendor `private_hwc` partition is mounted there; the
+  init script creates the parent directory.
+- **Backlight**: `/sys/class/backlight/backlight`, max brightness 255
+  (verified on the device).
+- **CPU temperature**: `/sys/class/thermal/thermal_zone0/temp` (type
+  `soc-thermal`).
+- **USB OTG**: the Type-C port is `fc000000.usb`; the init script sets the
+  configfs gadget properties so TWRP can mount USB mass storage through the
+  port.
+- **No crypto**: the stock firmware reports `ro.crypto.state=unsupported`,
+  so `TW_INCLUDE_CRYPTO` is not set.
+- **No AVB re-signing**: `BOARD_AVB_ENABLE := false`; the tree only builds
+  images. `verifiedbootstate=orange` on the device (unlocked) accepts them.
+- **`/dev/block/by-name/*`**: created by Android's ueventd from the kernel
+  partition names, not by a hand-written ueventd.rc.
 
-```sh
-python3 external/avb/avbtool make_vbmeta_image --flags 3 \
-        --padding_size 4096 --output /tmp/vbmeta-disabled.img
-fastboot flash vbmeta /tmp/vbmeta-disabled.img
+## Repository layout
+
+```
+BoardConfig.mk                     board configuration and TWRP flags
+device.mk                          product definition
+twrp_ctg3.mk                       lunch target
+AndroidProducts.mk                 product makefile list
+recovery.fstab                     TWRP mount table (verified)
+recovery/root/init.recovery.rk30board.rc  recovery init (verified)
+prebuilt/                          kernel, DTB, mkbootimg args (release assets)
+tools/unpack_boot.py               stock boot.img -> prebuilt/*
+tools/make_blank_vbmeta.sh         helper to wipe vbmeta if needed
+.github/workflows/build-twrp.yml   CI build
 ```
 
-`tools/make_blank_vbmeta.sh` wraps this for an AOSP checkout. Keep the
-stock `vbmeta` around; it can be restored with
-`fastboot flash vbmeta stock-vbmeta.img`.
+## Notes and limits
 
-## How the tree works
+- The device has **no A/B slots**; recovery lives in its own partition.
+- SELinux runs in permissive mode on the stock `userdebug` firmware; this tree
+  does not change policy.
+- Only the recovery image is built here; no system/vendor images.
+- The serial number is deliberately not embedded in any file in this tree.
 
-- **Boot image header v2** — the stock boot.img has kernel + ramdisk + DTB
-  with header v2. `tools/unpack_boot.py` copies the addresses to
-  `prebuilt/bootargs.mk`, and `BOARD_INCLUDE_DTB_IN_BOOTIMG` makes the
-  build append `prebuilt/dtb/*.dtb` to `recovery.img`.
-- **fstab v2** — `recovery.fstab` uses TWRP's v2 syntax
-  (`<device> <mount> <fs> <mount flags> <TWRP flags>`). Dynamic partitions
-  use bare names plus the `logical` flag; TWRP maps them out of the
-  `super` partition with `fs_mgr_update_logical_partition` and links them
-  under `/dev/block/bootdevice/by-name/`.
-- **by-name links** — `/dev/block/by-name/*` is normally created by TWRP's
-  ueventd from the kernel `PARTNAME` (only for "boot devices"). Because the
-  stock cmdline cannot be inspected without root, `recovery/root/init.recovery.rk30board.rc`
-  also creates the 15 links explicitly as a safety net.
-- **No crypto** — the stock firmware is unencrypted; enabling
-  `TW_INCLUDE_CRYPTO` would pull keystore2/vold helpers that are useless
-  here.
+## License
 
-## Known limitations
-
-- Not yet boot-tested on hardware. The two facts that must be checked
-  first on a real unit:
-  - the backlight path (`/sys/class/backlight/backlight/brightness`,
-    `max_brightness`). If the panel stays dark, boot with `adb` available
-    and correct `TW_BRIGHTNESS_PATH` / `TW_MAX_BRIGHTNESS`.
-  - the touchscreen. On some Rockchip builds the Goodix driver is a vendor
-    module; if touch does not work, mount `vendor` and load the module
-    (`TW_LOAD_VENDOR_MODULES`).
-- No decryption support (not needed, `ro.crypto.state=unsupported`).
-- `fastbootd` depends on the bootloader; the stock one may not implement
-  the userspace fastboot protocol.
-- MTP/adb over USB requires the stock kernel USB gadget to come up; the
-  default `init.recovery.usb.rc` handles it.
-
-## Open source checklist
-
-- The tree is Apache-2.0 (`LICENSE`).
-- Do **not** commit `getprop`/`dumpsys` captures that contain the serial
-  number, WiFi/BT MAC addresses or other unique identifiers.
-- Do not commit the vendor boot/recovery images; link to the official
-  firmware instead.
-- `.github/workflows/build-twrp.yml` builds `recovery.img` on
-  `workflow_dispatch` and uploads it as an artifact. See the comments in
-  the workflow for the prebuilt-kernel step.
-
-## References
-
-- TWRP minimal manifest:
-  <https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp>
-- TWRP device tree documentation:
-  <https://twrp.me/faq/howtocompiletwrp.html>
-- Rockchip boot image format: `boot.img` header v2 (AOSP `mkbootimg`).
+Apache License 2.0, see [LICENSE](LICENSE). The TWRP recovery itself is
+distributed under its own licenses (GPL-2.0 for the kernel, Apache-2.0 for
+TWRP).

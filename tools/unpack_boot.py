@@ -103,6 +103,21 @@ def layout(hdr):
     return kernel_off, ramdisk_off, second_off, dtbo_off, dtb_off
 
 
+def split_fdt(blob):
+    """Split a concatenated FDT table (RK boot images may append several)."""
+    blobs = []
+    off = 0
+    while off + 8 <= len(blob):
+        if blob[off:off + 4] != b"\xd0\x0d\xfe\xed":
+            break
+        size = int.from_bytes(blob[off + 4:off + 8], "big")
+        if size <= 0 or off + size > len(blob):
+            break
+        blobs.append(blob[off:off + size])
+        off += size
+    return blobs
+
+
 def parse_vendor_header(data):
     """Parse the Android vendor_boot header (v3/v4)."""
     if len(data) < 2112 or data[:8] != b"ANDROID!":
@@ -136,6 +151,9 @@ def main():
     ap.add_argument("--name", default="rk3588-ctg3", help="DTB file name (without .dtb)")
     ap.add_argument("--dump-ramdisk", action="store_true",
                     help="also write the stock ramdisk for reference")
+    ap.add_argument("--all-dtbs", action="store_true",
+                    help="write every FDT in the DTB area (default: first only, "
+                         "which is what the device boots with dtb_idx=0)")
     args = ap.parse_args()
 
     with open(args.boot_img, "rb") as f:
@@ -195,10 +213,20 @@ def main():
     if dtb:
         if dtb[:4] != b"\xd0\x0d\xfe\xed":
             print("WARNING: DTB does not start with the FDT magic", file=sys.stderr)
-        dtb_path = os.path.join(dtb_dir, args.name + ".dtb")
-        with open(dtb_path, "wb") as f:
-            f.write(dtb)
-        print("wrote %s (%d bytes)" % (dtb_path, len(dtb)))
+        blobs = split_fdt(dtb)
+        if not blobs:
+            blobs = [dtb]
+        elif len(blobs) > 1 and not args.all_dtbs:
+            print("note: DTB area holds %d concatenated FDTs (%d bytes); writing "
+                  "only the first one (pass --all-dtbs for all)"
+                  % (len(blobs), len(dtb)))
+            blobs = blobs[:1]
+        for i, blob in enumerate(blobs):
+            name = args.name + ("" if i == 0 else ".%d" % i) + ".dtb"
+            dtb_path = os.path.join(dtb_dir, name)
+            with open(dtb_path, "wb") as f:
+                f.write(blob)
+            print("wrote %s (%d bytes)" % (dtb_path, len(blob)))
     elif version == 2:
         print("WARNING: header v2 but no DTB found; pass --vendor-boot", file=sys.stderr)
     else:

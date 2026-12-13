@@ -81,8 +81,9 @@ TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
 RECOVERY_SDCARD_ON_DATA := true
 
-# /dev/block/by-name/* safety net for the NVMe GPT (see the init rc).
-TARGET_RECOVERY_DEVICE_DIRS := $(DEVICE_PATH)
+# Extra files for the recovery ramdisk root (the init script). The file is
+# also installed through PRODUCT_COPY_FILES in device.mk.
+TARGET_RECOVERY_DEVICE_DIRS := $(DEVICE_PATH)/recovery/root
 
 # The device reports ro.crypto.state=unsupported (no FBE/FDE on Android 12),
 # so do NOT set TW_INCLUDE_CRYPTO: leaving it unset keeps keystore2/vold

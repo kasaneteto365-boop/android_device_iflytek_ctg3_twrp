@@ -3,6 +3,11 @@ name: Build TWRP recovery
 
 on:
   workflow_dispatch:
+    inputs:
+      prebuilt_tag:
+        description: "Release tag that holds Image/rk3588-ctg3.dtb/bootargs.mk (default: latest)"
+        required: false
+        default: ""
 
 jobs:
   build:
@@ -15,21 +20,21 @@ jobs:
         with:
           path: twrp/device/iflytek/ctg3
 
-      # The prebuilt kernel and DTB are not committed by default.
-      # Either commit them, or add a step here that downloads them from a
-      # release, e.g.:
-      #
-      # - name: Fetch prebuilt kernel
-      #   run: |
-      #     curl -L -o /tmp/prebuilt.tar.gz "$PREBUILT_URL"
-      #     tar -xzf /tmp/prebuilt.tar.gz -C twrp/device/iflytek/ctg3/prebuilt
-
-      - name: Verify prebuilt inputs
+      - name: Fetch prebuilt inputs from release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.prebuilt_tag }}
         run: |
+          set -e
           cd twrp/device/iflytek/ctg3
-          test -f prebuilt/Image || { echo "missing prebuilt/Image"; exit 1; }
-          test -f prebuilt/bootargs.mk || { echo "missing prebuilt/bootargs.mk"; exit 1; }
-          ls prebuilt/dtb/*.dtb >/dev/null || { echo "missing prebuilt/dtb/*.dtb"; exit 1; }
+          mkdir -p prebuilt/dtb /tmp/prebuilt
+          if [ -n "$TAG" ]; then TAGARG="--tag $TAG"; else TAGARG="--latest"; fi
+          gh release download $TAGARG --repo "$GITHUB_REPOSITORY" --dir /tmp/prebuilt \
+            --pattern 'Image' --pattern 'rk3588-ctg3.dtb' --pattern 'bootargs.mk' --clobber
+          cp -f /tmp/prebuilt/Image prebuilt/Image
+          cp -f /tmp/prebuilt/rk3588-ctg3.dtb prebuilt/dtb/rk3588-ctg3.dtb
+          cp -f /tmp/prebuilt/bootargs.mk prebuilt/bootargs.mk
+          ls -l prebuilt/Image prebuilt/dtb/rk3588-ctg3.dtb prebuilt/bootargs.mk
 
       - name: Install build dependencies
         run: |

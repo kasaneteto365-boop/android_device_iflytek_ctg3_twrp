@@ -1,32 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# The stock NVMe GPT partitions must be reachable as /dev/block/by-name/*.
+# Recovery init script for the iFLYTEK ctg3 (RK3588, rk30board).
+# This is the exact script shipped in the verified TWRP 3.7.1_12-0 image.
 #
-# Android's ueventd already creates /dev/block/by-name/<name> for "boot
-# devices" announced on the kernel command line. This file is a safety net:
-# it creates the same links unconditionally, so TWRP can parse
-# recovery.fstab and find the super partition even if the stock cmdline does
-# not carry androidboot.boot_devices.
-#
-# Symlinks are created in early-init, before ueventd has created the block
-# device nodes; that is fine, they resolve as soon as the nodes appear.
+# ro.hardware is rk30board (androidboot.hardware on the kernel cmdline), so
+# AOSP init imports /init.recovery.rk30board.rc automatically.
 
+on early-fs
+    setprop sys.usb.configfs 1
+
+on fs && property:sys.usb.configfs=1
+    write /config/usb_gadget/g1/bcdDevice 0x0310
+    write /config/usb_gadget/g1/bcdUSB 0x0200
+    write /config/usb_gadget/g1/os_desc/b_vendor_code 0x1
+    write /config/usb_gadget/g1/os_desc/qw_sign "MSFT100"
+    write /config/usb_gadget/g1/configs/b.1/MaxPower 500
+    symlink /config/usb_gadget/g1/configs/b.1 /config/usb_gadget/g1/os_desc/b.1
+
+# Always start console on userdebug and eng builds
+on fs && property:ro.debuggable=1
+    start console
+
+service console /system/bin/sh
+    console
+    disabled
+    seclabel u:r:shell:s0
+
+# Panel scanout is landscape 2560x1600; Android UI is portrait 1600x2560
+# (SurfaceFlinger primary_display_orientation=ORIENTATION_270).
+# Rotate the TWRP framebuffer by 270 deg so the UI is portrait too and
+# raw touch axes (X:0..1600, Y:0..2560) map 1:1 onto the logical canvas.
 on early-init
-    mkdir /dev/block 0755 root root
-    mkdir /dev/block/by-name 0755 root root
+    setprop persist.twrp.rotation 270
 
-    symlink /dev/block/nvme0n1p1  /dev/block/by-name/security
-    symlink /dev/block/nvme0n1p2  /dev/block/by-name/uboot
-    symlink /dev/block/nvme0n1p3  /dev/block/by-name/trust
-    symlink /dev/block/nvme0n1p4  /dev/block/by-name/misc
-    symlink /dev/block/nvme0n1p5  /dev/block/by-name/dtbo
-    symlink /dev/block/nvme0n1p6  /dev/block/by-name/vbmeta
-    symlink /dev/block/nvme0n1p7  /dev/block/by-name/boot
-    symlink /dev/block/nvme0n1p8  /dev/block/by-name/recovery
-    symlink /dev/block/nvme0n1p9  /dev/block/by-name/backup
-    symlink /dev/block/nvme0n1p10 /dev/block/by-name/cache
-    symlink /dev/block/nvme0n1p11 /dev/block/by-name/metadata
-    symlink /dev/block/nvme0n1p12 /dev/block/by-name/baseparameter
-    symlink /dev/block/nvme0n1p13 /dev/block/by-name/private_hwc
-    symlink /dev/block/nvme0n1p14 /dev/block/by-name/super
-    symlink /dev/block/nvme0n1p15 /dev/block/by-name/userdata
+# /mnt is not pre-created by the TWRP recovery init; the
+# private_hwc partition is mounted at /mnt/vendor, and TWRP needs
+# the parent directory to exist before it can create the mount point.
+on early-init
+    mkdir /mnt 0755
+    mkdir /mnt/vendor 0755
