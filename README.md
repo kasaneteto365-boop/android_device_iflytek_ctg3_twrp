@@ -28,6 +28,9 @@ study tablet built on the Rockchip **RK3588**.
   exact files from that verified image, so a rebuild from this tree should
   reproduce the same recovery.
 
+Verified image checksum: `b47aef2eb274976bd56a495e31807d86b31865b1055deb0fdab2208ff6289afc`
+(`twrp-ctg3-3.7.1_12-0.img`, 100663296 bytes, in Releases).
+
 > The verified image is packaged as a Rockchip **`RKMARK`** container
 > (96 MiB), not as a plain AOSP `recovery.img`. Flashing it with `dd` to the
 > `recovery` partition works. A plain `mka recoveryimage` output is a
@@ -86,7 +89,7 @@ The verified way is a raw write from a rooted Android shell:
 
 ```bash
 # on the device, as root
-dd if=twrp-ctg3-3.7.1.img of=/dev/block/by-name/recovery bs=1M
+dd if=twrp-ctg3-3.7.1_12-0.img of=/dev/block/by-name/recovery bs=1M
 sync
 reboot recovery
 ```
